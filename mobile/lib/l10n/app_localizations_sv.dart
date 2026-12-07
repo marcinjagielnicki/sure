@@ -1409,4 +1409,69 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get transactionsListSplitStatusUnknown =>
       'Det gick inte att kontrollera om transaktionen är uppdelad. Försök igen.';
+
+  @override
+  String get receiptScanTitle => 'Skanna kvitto';
+
+  @override
+  String get receiptTakePhoto => 'Ta foto';
+
+  @override
+  String get receiptChooseFromGallery => 'Välj från galleriet';
+
+  @override
+  String receiptMaxPhotos(int count) {
+    return 'Upp till $count foton av ett kvitto. Det första läses av, de andra bifogas transaktionen.';
+  }
+
+  @override
+  String get receiptAccountLabel => 'Betalt från';
+
+  @override
+  String get receiptNoAccounts =>
+      'Det finns inga konton att lägga till kvittot på än.';
+
+  @override
+  String get receiptUpload => 'Ladda upp kvitto';
+
+  @override
+  String get receiptUploaded =>
+      'Kvittot har laddats upp. Transaktionen fylls i inom kort.';
+
+  @override
+  String receiptScannerFailed(String message) {
+    return 'Det gick inte att öppna skannern: $message';
+  }
+
+  @override
+  String receiptGalleryFailed(String message) {
+    return 'Det gick inte att öppna dina foton: $message';
+  }
+
+  @override
+  String receiptUploadFailed(String message) {
+    return 'Det gick inte att ladda upp kvittot: $message';
+  }
+
+  @override
+  String get receiptUploadTimedOut =>
+      'Uppladdningen tar för lång tid. Den kan fortfarande bli klar, så titta på kontot om en stund. Det är säkert att försöka igen: samma kvitto läggs inte till två gånger.';
+
+  @override
+  String get receiptRemovePhoto => 'Ta bort foto';
+
+  @override
+  String get addTransactionOption => 'Transaktion';
+
+  @override
+  String get receiptProcessing => 'Kvittot bearbetas…';
+
+  @override
+  String get receiptNeedsReview => 'Behöver granskas';
+
+  @override
+  String get receiptFailed => 'Det gick inte att läsa kvittot';
+
+  @override
+  String get receiptSectionTitle => 'Kvitto';
 }

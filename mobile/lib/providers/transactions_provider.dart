@@ -106,15 +106,26 @@ class TransactionsProvider with ChangeNotifier {
   // Helper to check if object is still valid
   bool get mounted => !_isDisposed;
 
+  /// Makes the next fetch of [accountId] sync from the server even when its
+  /// transactions are cached, after a change made away from its list, such as
+  /// a receipt uploaded to it.
+  void markAccountStale(String accountId) {
+    _accountsNeedingResync.add(accountId);
+  }
+
   /// Fetch transactions (offline-first approach)
+  ///
+  /// A [background] fetch leaves [isLoading] alone, so a list that refreshes
+  /// itself keeps showing its rows while the sync runs.
   Future<void> fetchTransactions({
     required String accessToken,
     String? accountId,
     bool forceSync = false,
+    bool background = false,
   }) async {
     _lastAccessToken = accessToken; // Store for auto-sync
     _currentAccountId = accountId; // Track current account
-    _isLoading = true;
+    if (!background) _isLoading = true;
     _error = null;
     notifyListeners();
 
@@ -129,6 +140,9 @@ class TransactionsProvider with ChangeNotifier {
         'Loaded ${localTransactions.length} transactions from local storage${accountId != null ? " with account filter" : ""}',
       );
 
+      // The list is shared: a fetch for an account the user has since left
+      // mustn't replace the current account's transactions.
+      if (accountId != _currentAccountId) return;
       _transactions = localTransactions;
       notifyListeners();
 
@@ -166,6 +180,7 @@ class TransactionsProvider with ChangeNotifier {
           );
           _log.debug('TransactionsProvider',
               'After sync, loaded ${updatedTransactions.length} transactions from local storage');
+          if (accountId != _currentAccountId) return;
           _transactions = updatedTransactions;
           _error = null;
         } else {
@@ -180,7 +195,7 @@ class TransactionsProvider with ChangeNotifier {
       );
       _error = 'Something went wrong. Please try again.';
     } finally {
-      _isLoading = false;
+      if (!background && accountId == _currentAccountId) _isLoading = false;
       notifyListeners();
     }
   }
