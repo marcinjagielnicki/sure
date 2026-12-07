@@ -14,6 +14,9 @@ class Entry < ApplicationRecord
   # Key in transactions.extra marking a stale pending the sync excluded on its own.
   AUTO_EXCLUDED_PENDING_KEY = "auto_excluded_stale_pending".freeze
 
+  # Joins each transaction entry to its own transaction row, for conditions on transactions.*.
+  TRANSACTIONS_JOIN = "INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'".freeze
+
   # Raised when a split would be replaced or removed while one of its parts is
   # a leg of a confirmed transfer. Destroying that part destroys the transfer
   # and leaves the other leg behind as a standalone entry, so the transfer has
@@ -204,8 +207,17 @@ class Entry < ApplicationRecord
   scope :excluding_scheduled, -> { where("entries.date <= ?", Date.current) }
 
   # Find stale pending transactions (pending for more than X days with no matching posted version)
+  #
+  # A pending that claimed a receipt keeps the receipt's date, which can be up to
+  # ReceiptScan::MATCH_DATE_WINDOW days before the provider's, and a split's parts share
+  # their parent's date. Those get that much longer, so they aren't excluded before their
+  # booking can arrive.
   scope :stale_pending, ->(days: 8) {
-    pending.where("entries.date < ?", days.days.ago.to_date)
+    cutoff = days.days.ago.to_date
+    pending.where(<<~SQL.squish, cutoff:, receipt_cutoff: cutoff - ReceiptScan::MATCH_DATE_WINDOW.days)
+      entries.date < :receipt_cutoff
+      OR (entries.date < :cutoff AND entries.parent_entry_id IS NULL AND NOT (transactions.extra ? 'receipt'))
+    SQL
   }
 
   # Ids among `entry_ids` that have split children, as a Set, in one query that
@@ -617,6 +629,20 @@ class Entry < ApplicationRecord
   # @return [Boolean] true if entry should be skipped during provider sync
   def protected_from_sync?
     excluded? || user_modified? || import_locked?
+  end
+
+  # Whether a provider's pending hold claimed this receipt (Account::ProviderImportAdapter).
+  def claimed_receipt?
+    transaction? && entryable.from_receipt? && external_id.present?
+  end
+
+  # A receipt whose claiming hold disappeared goes back to waiting for its payment: no provider
+  # identity and no provider metadata, so the booking, under any id, can claim it again.
+  def release_receipt_claim!(provider)
+    Entry.transaction do
+      entryable.update!(extra: entryable.extra.except(provider.to_s))
+      update!(external_id: nil, source: nil)
+    end
   end
 
   # Bulk-marks the entries of the given transactions as user-modified so a
